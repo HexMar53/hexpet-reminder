@@ -1,0 +1,39 @@
+name: Hatırlatma
+
+# Geciken mama, su ve kum e-postası uygulama kapalıyken de gitsin diye
+# /api/reminders/run ucunu düzenli aralıkla çağırır.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: reminder
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Hatırlatma ucunu çağır
+        env:
+          REMINDER_KEY: ${{ secrets.REMINDER_KEY }}
+        run: |
+          if [ -z "$REMINDER_KEY" ]; then
+            echo "::error::REMINDER_KEY gizli anahtarı yok."
+            exit 1
+          fi
+          code=$(curl -sS --max-time 90 --retry 2 --retry-all-errors \
+            -o "$RUNNER_TEMP/body.json" -w '%{http_code}' \
+            -X POST 'https://hexpet-nv8wpx.freebuff.site/api/reminders/run' \
+            -H "x-reminder-key: $REMINDER_KEY")
+          echo "HTTP $code"
+          cat "$RUNNER_TEMP/body.json"
+          echo
+          if [ "$code" != "200" ]; then
+            echo "::error::Hatırlatma ucu $code döndü."
+            exit 1
+          fi
