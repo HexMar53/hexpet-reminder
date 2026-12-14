@@ -33,7 +33,14 @@ jobs:
           echo "HTTP $code"
           cat "$RUNNER_TEMP/body.json"
           echo
-          if [ "$code" != "200" ]; then
-            echo "::error::Hatırlatma ucu $code döndü."
-            exit 1
+          if [ "$code" = "200" ]; then
+            exit 0
           fi
+          # Mail anahtarları eklenene kadar uç 503 döner. Bu bilinen durum
+          # uyarıdır; diğer hatalar işi durdurur.
+          if [ "$code" = "503" ] && grep -q 'E-posta servisi ayarl' "$RUNNER_TEMP/body.json"; then
+            echo "::warning::E-posta servisi ayarlı değil. Sites → Secrets içine RESEND_API_KEY ve REMINDER_FROM ekle."
+            exit 0
+          fi
+          echo "::error::Hatırlatma ucu $code döndü."
+          exit 1
